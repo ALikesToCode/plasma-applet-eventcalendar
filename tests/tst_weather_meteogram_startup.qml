@@ -240,8 +240,8 @@ TestCase {
 		return applet
 	}
 
-	function verifyNoRefetch(expectedHourly) {
-		wait(150) // Allow the 100 ms deferred update timer to fire.
+	function verifyNoRefetch(applet, expectedHourly) {
+		tryCompare(applet.logic, "weatherUpdatePending", false)
 		compare(dailyCalls, 1)
 		compare(hourlyCalls, expectedHourly)
 	}
@@ -253,12 +253,12 @@ TestCase {
 		compare(graph.gridData[0].y, 10)
 		compare(graph.gridData[1].y, 10)
 		compare(graph.gridData[2].y, 12)
-		verifyNoRefetch(1)
+		verifyNoRefetch(applet, 1)
 
 		applet.popupLoader.active = false
 		compare(applet.logic.popup, null)
 		compare(applet.openPopup().gridData[0].y, 10)
-		verifyNoRefetch(1)
+		verifyNoRefetch(applet, 1)
 	}
 
 	function test_hourlyResponseAfterOpen() {
@@ -267,7 +267,7 @@ TestCase {
 		const graph = applet.openPopup()
 		compare(graph.parent.populated, false)
 		compare(graph.gridData.length, 0)
-		verifyNoRefetch(1)
+		verifyNoRefetch(applet, 1)
 
 		replyHourly(pendingHourly, 18)
 		verify(graph.parent.populated)
@@ -306,7 +306,7 @@ TestCase {
 	function test_disabledChartSkipsHourly() {
 		const applet = start(false)
 		const graph = applet.openPopup()
-		verifyNoRefetch(0)
+		verifyNoRefetch(applet, 0)
 		compare(graph.parent.populated, false)
 		applet.logic.lastForecastAt = Date.now() - 3600000
 		applet.logic.updateWeather()
@@ -322,9 +322,9 @@ TestCase {
 		const applet = start(true)
 		verify(applet.logic.lastForecastErr.includes("429"))
 		compare(applet.openPopup().parent.populated, false)
-		verifyNoRefetch(1)
+		verifyNoRefetch(applet, 1)
 		applet.logic.updateWeather()
-		verifyNoRefetch(1)
+		verifyNoRefetch(applet, 1)
 	}
 
 	function test_scheduledAndForcedRefresh() {

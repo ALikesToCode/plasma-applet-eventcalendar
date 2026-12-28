@@ -14,6 +14,7 @@ Item {
 	property var lastForecastAt: null
 	property var lastForecastErr: null
 	property int weatherConfigRevision: 0
+	readonly property bool weatherUpdatePending: updateWeatherTimer.running
 
 
 	//--- Main
