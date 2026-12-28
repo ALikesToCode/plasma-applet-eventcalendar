@@ -65,11 +65,11 @@ TestCase {
 		temperature = 10
 	}
 
-	function findGraph(item) {
-		if (Array.isArray(item.gridData)) return item
+	function findItem(item, matches) {
+		if (matches(item)) return item
 		for (const child of item.children) {
-			const graph = findGraph(child)
-			if (graph) return graph
+			const found = findItem(child, matches)
+			if (found) return found
 		}
 		return null
 	}
@@ -223,7 +223,7 @@ TestCase {
 			function openPopup() {
 				popupLoader.active = true
 				logic.updateWeather()
-				const graph = findGraph(popupLoader.item)
+				const graph = findItem(popupLoader.item, item => Array.isArray(item.gridData))
 				verify(graph !== null, "The popup must contain the hourly chart")
 				return graph
 			}
@@ -327,6 +327,41 @@ TestCase {
 		verifyNoRefetch(applet, 1)
 	}
 
+	function test_unitsChangeClearsOpenChartThroughRateLimit() {
+		const applet = start(true)
+		const graph = applet.openPopup()
+		compare(graph.gridData[0].y, 10)
+		// Populate the tooltip and icon delegates even without an onscreen paint.
+		graph.updateGridItemAreas()
+		const areas = findItem(graph, item => item instanceof Repeater)
+		verify(areas && areas.count > 0)
+
+		delayHourly = true
+		applet.config.weatherUnits = "imperial"
+		compare(applet.logic.hourlyWeatherData.list.length, 0)
+		compare(graph.gridData.length, 0)
+		compare(areas.count, 0)
+		compare(graph.parent.populated, false)
+		tryCompare(testCase, "hourlyCalls", 2)
+		pendingHourly("HTTP Error 429", null, { status: 429 })
+		verify(applet.logic.lastForecastErr.includes("429"))
+		compare(graph.gridData.length, 0)
+
+		applet.popupLoader.active = false
+		const reopened = applet.openPopup()
+		tryCompare(applet.logic, "weatherUpdatePending", false)
+		compare(hourlyCalls, 2)
+		compare(reopened.gridData.length, 0)
+
+		delayHourly = false
+		temperature = 50
+		applet.logic.lastForecastAt = Date.now() - 3600000
+		applet.logic.updateWeather()
+		tryCompare(testCase, "hourlyCalls", 3)
+		compare(reopened.gridData[0].y, 50)
+		verify(reopened.parent.populated)
+	}
+
 	function test_scheduledAndForcedRefresh() {
 		const applet = start(true)
 		const graph = applet.openPopup()
@@ -342,6 +377,7 @@ TestCase {
 
 		temperature = 68
 		applet.config.weatherUnits = "imperial"
+		compare(graph.gridData.length, 0)
 		tryCompare(testCase, "dailyCalls", 3)
 		compare(hourlyCalls, 3)
 		compare(graph.gridData[0].y, 68)

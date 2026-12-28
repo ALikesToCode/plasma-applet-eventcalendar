@@ -108,6 +108,7 @@ Item {
 		logic.dailyWeatherData = { "list": [] }
 		logic.hourlyWeatherData = { "list": [] }
 		logic.currentWeatherData = null
+		if (popup) popup.updateMeteogram()
 	}
 
 	function resetWeatherAndUpdate() {
