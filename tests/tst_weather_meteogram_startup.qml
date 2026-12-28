@@ -24,6 +24,8 @@ TestCase {
 	property int dailyCalls: 0
 	property int hourlyCalls: 0
 	property bool rateLimited: false
+	property bool delayDaily: false
+	property var pendingDaily
 	property bool delayHourly: false
 	property var pendingHourly
 	property int temperature: 10
@@ -40,6 +42,7 @@ TestCase {
 		WeatherApi.updateDailyWeather = function(config, callback) {
 			dailyCalls++
 			if (rateLimited) callback("HTTP Error 429", null, { status: 429 })
+			else if (delayDaily) pendingDaily = callback
 			else callback(null, { list: [] }, { status: 200 })
 		}
 		WeatherApi.updateHourlyWeather = function(config, callback) {
@@ -57,8 +60,8 @@ TestCase {
 
 	function init() {
 		dailyCalls = hourlyCalls = 0
-		rateLimited = delayHourly = false
-		pendingHourly = null
+		rateLimited = delayDaily = delayHourly = false
+		pendingDaily = pendingHourly = null
 		temperature = 10
 	}
 
@@ -270,6 +273,34 @@ TestCase {
 		verify(graph.parent.populated)
 		compare(graph.gridData[0].y, 18)
 		compare(graph.gridData[2].y, 20)
+	}
+
+	function test_lateReplyCannotReplaceNewCity() {
+		delayHourly = true
+		const applet = start(true)
+		const oldHourly = pendingHourly
+		delayHourly = false
+		temperature = 23
+		applet.config.openWeatherMapCityId = "67890"
+		tryCompare(testCase, "hourlyCalls", 2)
+		const refreshedAt = applet.logic.lastForecastAt
+
+		replyHourly(oldHourly, 10)
+		compare(applet.logic.currentWeatherData.temp, 23)
+		compare(applet.logic.lastForecastAt, refreshedAt)
+		compare(applet.openPopup().gridData[0].y, 23)
+	}
+
+	function test_changeInvalidatesRepliesBeforeNextRequest() {
+		delayDaily = delayHourly = true
+		const applet = createTemporaryObject(harnessComponent, testCase)
+		tryCompare(testCase, "hourlyCalls", 1)
+		applet.config.openWeatherMapCityId = "67890"
+		pendingHourly("HTTP Error 429", null, { status: 429 })
+		compare(applet.logic.lastForecastErr, null)
+		pendingDaily(null, { list: [{ temp: 10 }] }, { status: 200 })
+		compare(applet.logic.dailyWeatherData.list.length, 0)
+		compare(applet.logic.lastForecastAt, null)
 	}
 
 	function test_disabledChartSkipsHourly() {
