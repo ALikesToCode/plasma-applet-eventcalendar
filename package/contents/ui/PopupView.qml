@@ -495,6 +495,12 @@ MouseArea {
 		meteogramView.parseWeatherForecast(logic.currentWeatherData, logic.hourlyWeatherData)
 	}
 
+	Component.onCompleted: {
+		if (showMeteogram && logic.hourlyWeatherData.list.length > 0) {
+			updateMeteogram()
+		}
+	}
+
 	function showError(msg) {
 		errorMessageWidget.warn(msg)
 	}

@@ -92,10 +92,11 @@ Item {
 		onTriggered: logic.deferredUpdateWeather()
 	}
 	function deferredUpdateWeather() {
-		logic.updateDailyWeather()
+		updateDailyWeather()
 
-		if (popup && popup.showMeteogram) {
-			logic.updateHourlyWeather()
+		// The daily response can mark the forecast fresh before the popup exists.
+		if (plasmoid.configuration.widgetShowMeteogram) {
+			updateHourlyWeather()
 		}
 	}
 
