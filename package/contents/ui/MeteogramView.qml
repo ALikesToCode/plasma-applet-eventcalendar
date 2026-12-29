@@ -82,6 +82,8 @@ Item {
 		property var yData: []
 
 		onGridDataChanged: {
+			// An empty chart skips the paint step that rebuilds icons and tooltips.
+			if (gridData.length === 0) gridDataAreas.model = []
 			xAxisMax = Math.max(1, gridData.length - 1)
 
 			yData = []
@@ -483,7 +485,7 @@ Item {
 
 		graph.gridData = gData
 		graph.update()
-		meteogramView.populated = true
+		meteogramView.populated = gData.length > 0
 	}
 
 	function formatXAxisLabels(gData) {

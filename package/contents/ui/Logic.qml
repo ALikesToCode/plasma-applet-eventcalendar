@@ -13,6 +13,8 @@ Item {
 	property var currentWeatherData: null
 	property var lastForecastAt: null
 	property var lastForecastErr: null
+	property int weatherConfigRevision: 0
+	readonly property bool weatherUpdatePending: updateWeatherTimer.running
 
 
 	//--- Main
@@ -92,17 +94,21 @@ Item {
 		onTriggered: logic.deferredUpdateWeather()
 	}
 	function deferredUpdateWeather() {
-		logic.updateDailyWeather()
+		updateDailyWeather()
 
-		if (popup && popup.showMeteogram) {
-			logic.updateHourlyWeather()
+		// The daily response can mark the forecast fresh before the popup exists.
+		if (plasmoid.configuration.widgetShowMeteogram) {
+			updateHourlyWeather()
 		}
 	}
 
 	function resetWeatherData() {
+		// Invalidate pending replies before the deferred refresh starts.
+		weatherConfigRevision++
 		logic.dailyWeatherData = { "list": [] }
 		logic.hourlyWeatherData = { "list": [] }
 		logic.currentWeatherData = null
+		if (popup) popup.updateMeteogram()
 	}
 
 	function resetWeatherAndUpdate() {
@@ -131,7 +137,9 @@ Item {
 
 	function updateDailyWeather() {
 		logger.debug('updateDailyWeather', lastForecastAt, Date.now())
+		const revision = weatherConfigRevision
 		WeatherApi.updateDailyWeather(plasmoid.configuration, function(err, data, xhr) {
+			if (revision !== weatherConfigRevision) return
 			if (err) return handleWeatherError('updateDailyWeather', err, data, xhr)
 			logger.debugJSON('updateDailyWeather.responseSummary', {
 				count: data && data.list ? data.list.length : 0,
@@ -146,7 +154,9 @@ Item {
 
 	function updateHourlyWeather() {
 		logger.debug('updateHourlyWeather', lastForecastAt, Date.now())
+		const revision = weatherConfigRevision
 		WeatherApi.updateHourlyWeather(plasmoid.configuration, function(err, data, xhr) {
+			if (revision !== weatherConfigRevision) return
 			if (err) return handleWeatherError('updateHourlyWeather', err, data, xhr)
 			logger.debugJSON('updateHourlyWeather.responseSummary', {
 				count: data && data.list ? data.list.length : 0,
@@ -178,7 +188,7 @@ Item {
 		function onOpenWeatherMapAppIdChanged() { logic.resetWeatherAndUpdate() }
 		function onOpenWeatherMapCityIdChanged() { logic.resetWeatherAndUpdate() }
 		function onWeatherCanadaCityIdChanged() { logic.resetWeatherAndUpdate() }
-		function onWeatherUnitsChanged() { logic.updateWeather(true) }
+		function onWeatherUnitsChanged() { logic.resetWeatherAndUpdate() }
 		function onWidgetShowMeteogramChanged() {
 			if (plasmoid.configuration.widgetShowMeteogram) {
 				logic.updateHourlyWeather()
